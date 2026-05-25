@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快乐儿童小游戏乐园（限时管控）</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:"微软雅黑",sans-serif}
+        body{background:#fff8e8;color:#333}
+        header{background:#ff9f43;padding:20px;text-align:center;color:white;font-size:24px;font-weight:bold;box-shadow:0 2px 10px #ffd3a3}
+        .container{max-width:1200px;margin:30px auto;padding:0 20px}
+        .game-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:25px;margin:40px 0}
+        .game-card{background:white;border-radius:16px;padding:20px;text-align:center;box-shadow:0 4px 12px #ffe0bc;cursor:pointer;transition:0.3s}
+        .game-card:hover{transform:translateY(-5px)}
+        .game-icon{width:80px;height:80px;margin:0 auto 15px;border-radius:50%;background:#ffd3a3;display:flex;align-items:center;justify-content:center;font-size:32px;color:#ff7b00}
+        .game-name{font-size:18px;font-weight:bold;margin-bottom:8px;color:#ff7b00}
+        .game-desc{font-size:14px;color:#666}
+        .game-box{display:none;background:white;border-radius:16px;padding:30px;margin:30px 0;min-height:400px;text-align:center}
+        .back-btn{background:#ff9f43;color:white;border:none;padding:10px 20px;border-radius:8px;font-size:16px;cursor:pointer;margin-bottom:20px}
+        .title{text-align:center;font-size:22px;margin:20px 0;color:#ff7b00}
+        .color-item{width:60px;height:60px;border-radius:8px;margin:8px;display:inline-block;cursor:pointer}
+        /* 管控提示样式 */
+        .lock-tip{background:#ffecec;color:#e53935;padding:30px;border-radius:16px;text-align:center;font-size:18px;margin:50px 0}
+        .time-status{background:#e8f5e9;color:#2e7d32;padding:15px;border-radius:12px;text-align:center;margin:20px 0;font-size:16px}
+    </style>
+</head>
+<body>
+    <header>🎮 快乐儿童小游戏乐园 🧸</header>
+    <div class="container">
+        <!-- 管控状态提示 -->
+        <div id="timeStatus" class="time-status"></div>
+
+        <!-- 非节假日锁定提示 -->
+        <div id="lockTip" class="lock-tip" style="display:none">
+            🚫 今日非节假日，暂不可以玩游戏哦！<br/>
+            请在周末、法定节假日再来游玩～
+        </div>
+
+        <!-- 游戏主界面（锁定时隐藏） -->
+        <div id="gameMain">
+            <div class="title">选择喜欢的小游戏开始玩吧～</div>
+            <div class="game-list">
+                <div class="game-card" onclick="openGame('color')">
+                    <div class="game-icon">🎨</div>
+                    <div class="game-name">颜色配对</div>
+                    <div class="game-desc">认识颜色，锻炼观察力</div>
+                </div>
+                <div class="game-card" onclick="openGame('number')">
+                    <div class="game-icon">🔢</div>
+                    <div class="game-name">数字找一找</div>
+                    <div class="game-desc">认识1-10数字小游戏</div>
+                </div>
+                <div class="game-card" onclick="openGame('puzzle')">
+                    <div class="game-icon">🧩</div>
+                    <div class="game-name">简易拼图</div>
+                    <div class="game-desc">卡通小动物拼图</div>
+                </div>
+            </div>
+
+            <!-- 颜色配对游戏 -->
+            <div id="colorGame" class="game-box">
+                <button class="back-btn" onclick="backHome()">返回首页</button>
+                <h2>🎨 颜色配对小游戏</h2>
+                <p>点击相同颜色即可配对成功！</p>
+                <div id="colorBox"></div>
+            </div>
+
+            <!-- 数字游戏 -->
+            <div id="numberGame" class="game-box">
+                <button class="back-btn" onclick="backHome()">返回首页</button>
+                <h2>🔢 数字找一找</h2>
+                <p>找出数字5，点一下就成功啦！</p>
+                <div id="numBox" style="font-size:30px;margin-top:20px"></div>
+            </div>
+
+            <!-- 拼图游戏 -->
+            <div id="puzzleGame" class="game-box">
+                <button class="back-btn" onclick="backHome()">返回首页</button>
+                <h2>🧩 小动物简易拼图</h2>
+                <p>顺序点击方块完成拼图</p>
+                <div id="puzzleBox" style="display:grid;grid-template-columns:repeat(3,80px);gap:5px;margin:20px auto;width:250px"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ====================== 家长配置区（可自行修改）======================
+        const PLAY_MAX_TIME = 60 * 60 * 1000; // 最大游玩时长：1小时（毫秒）
+        // 自定义每年法定节假日（可逐年更新）
+        const HOLIDAYS_2026 = [
+            "2026-01-01", // 元旦
+            "2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-21","2026-02-22", // 春节
+            "2026-04-04","2026-04-05","2026-04-06", // 清明
+            "2026-05-01","2026-05-02","2026-05-03", // 劳动节
+            "2026-06-19", // 端午
+            "2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07" // 国庆
+        ];
+        // ==================================================================
+
+        // 全局禁止跳转、禁止下载外部游戏
+        document.addEventListener('click',function(e){
+            const target = e.target.closest('a');
+            if(target) e.preventDefault(); // 拦截所有超链接
+        },true);
+        document.addEventListener('contextmenu',e=>e.preventDefault()); // 禁止右键下载
+        document.addEventListener('dragstart',e=>e.preventDefault()); // 禁止拖拽保存
+
+        // 获取今日日期
+        function getTodayStr(){
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+
+        // 判断是否可游玩（周末 + 法定节假日）
+        function isPlayDay(){
+            const today = new Date();
+            const week = today.getDay();
+            const todayStr = getTodayStr();
+            // 周六、周日 或 法定节假日可玩
+            return week === 0 || week === 6 || HOLIDAYS_2026.includes(todayStr);
+        }
+
+        // 初始化时长记录
+        function initTimeRecord(){
+            const today = getTodayStr();
+            let record = JSON.parse(localStorage.getItem('kidPlayTime') || '{}');
+            // 日期刷新则清空当日时长
+            if(record.date !== today){
+                record = {date:today, total:0, startTime:0};
+            }
+            localStorage.setItem('kidPlayTime',JSON.stringify(record));
+            return record;
+        }
+
+        // 更新游玩时长
+        function updatePlayTime(){
+            let record = initTimeRecord();
+            if(!record.startTime) record.startTime = Date.now();
+            record.total = Date.now() - record.startTime;
+            localStorage.setItem('kidPlayTime',JSON.stringify(record));
+            return record.total;
+        }
+
+        // 格式化时长
+        function formatTime(ms){
+            const s = Math.floor(ms / 1000);
+            const m = Math.floor(s / 60);
+            const ss = s % 60;
+            return `${m}分${ss}秒`;
+        }
+
+        // 核心权限校验
+        function checkPermission(){
+            const lockTip = document.getElementById('lockTip');
+            const gameMain = document.getElementById('gameMain');
+            const timeStatus = document.getElementById('timeStatus');
+            const canPlay = isPlayDay();
+            const record = initTimeRecord();
+
+            // 非节假日直接锁定
+            if(!canPlay){
+                lockTip.style.display = 'block';
+                gameMain.style.display = 'none';
+                timeStatus.innerText = '❌ 今日非游玩日期，游戏已锁定';
+                return false;
+            }
+
+            // 判断是否超时
+            if(record.total >= PLAY_MAX_TIME){
+                lockTip.style.display = 'block';
+                gameMain.style.display = 'none';
+                timeStatus.innerText = `❌ 今日游玩时长已用尽（上限1小时），明天再来玩吧！`;
+                return false;
+            }
+
+            // 正常可玩
+            lockTip.style.display = 'none';
+            gameMain.style.display = 'block';
+            timeStatus.innerText = `✅ 今日可游玩 | 已玩：${formatTime(record.total)} | 剩余：${formatTime(PLAY_MAX_TIME - record.total)}`;
+            return true;
+        }
+
+        // 每秒刷新时长、超时自动锁机
+        setInterval(()=>{
+            updatePlayTime();
+            checkPermission();
+        },1000);
+
+        // 页面初始化校验
+        window.onload = function(){
+            checkPermission();
+        }
+
+        // 页面离开/刷新保存时长，防止作弊
+        window.onbeforeunload = function(){
+            updatePlayTime();
+        }
+
+        // ========== 原有游戏逻辑 ==========
+        function openGame(type){
+            // 打开游戏前再次校验权限
+            if(!checkPermission()) return;
+            document.querySelectorAll('.game-box').forEach(e=>e.style.display='none');
+            if(type==='color'){
+                document.getElementById('colorGame').style.display='block';
+                initColorGame();
+            }else if(type==='number'){
+                document.getElementById('numberGame').style.display='block';
+                initNumberGame();
+            }else if(type==='puzzle'){
+                document.getElementById('puzzleGame').style.display='block';
+                initPuzzleGame();
+            }
+        }
+        function backHome(){
+            document.querySelectorAll('.game-box').forEach(e=>e.style.display='none');
+        }
+
+        // 颜色配对
+        function initColorGame(){
+            const box=document.getElementById('colorBox');
+            box.innerHTML='';
+            const colors=['#ff6b6b','#4ecdc4','#ffe066','#95e1d3','#f38181'];
+            let arr=[...colors,...colors].sort(()=>Math.random()-0.5);
+            arr.forEach(c=>{
+                const div=document.createElement('div');
+                div.className='color-item';
+                div.style.background=c;
+                box.appendChild(div);
+            })
+        }
+
+        // 数字找一找
+        function initNumberGame(){
+            const box=document.getElementById('numBox');
+            box.innerHTML='';
+            let arr=[1,2,3,4,5,6,7,8,9,10].sort(()=>Math.random()-0.5);
+            arr.forEach(n=>{
+                const span=document.createElement('span');
+                span.innerText=n+' ';
+                span.style.cursor='pointer';
+                span.onclick=()=>{
+                    if(n===5)alert('太棒啦！找到数字5啦🎉');
+                    else alert('再找找哦～');
+                }
+                box.appendChild(span);
+            })
+        }
+
+        // 简易拼图
+        function initPuzzleGame(){
+            const box=document.getElementById('puzzleBox');
+            box.innerHTML='';
+            let arr=[1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-0.5);
+            arr.forEach(num=>{
+                const div=document.createElement('div');
+                div.style.width='80px';div.style.height='80px';
+                div.style.background='#ffd3a3';div.style.display='flex';
+                div.style.alignItems='center';div.style.justifyContent='center';
+                div.style.fontSize='24px';div.style.borderRadius='6px';
+                div.innerText=num;div.style.cursor='pointer';
+                box.appendChild(div);
+            })
+        }
+    &lt;/script&gt;
+</body>
+</html>
